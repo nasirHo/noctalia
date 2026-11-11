@@ -216,6 +216,11 @@ public:
   /// Connector name to powered-on state, for outputs the compositor reports. Empty without compositor feedback.
   std::unordered_map<std::string, bool> outputPowerStates() const;
   bool shouldSuppressLockTransition() const;
+  /// True only when every usable output is known to be off: a pending Noctalia power-off,
+  /// or off reports from a compositor that pushes power changes. Never runs compositor
+  /// IPC, so it is cheap enough for the lock path. Unlike shouldSuppressLockTransition(),
+  /// which answers "any output off".
+  bool allOutputsKnownOff() const;
   void setOutputPowerChangeCallback(const ChangeCallback& callback);
 
   bool tracksOverviewState() const noexcept;
