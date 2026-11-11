@@ -15,6 +15,8 @@ lock_before_suspend   = true
 dnd                   = false
 grace_period_seconds  = 0
 fingerprint           = true
+face                  = false
+face_lock_cooldown_ms = 5000
 allow_empty_password  = false
 blurred_desktop       = false
 transition            = ["fade", "wipe", "disc", "stripes", "zoom", "honeycomb", "vortex", "pixel", "diamond", "golden", "melt", "crt"]
@@ -27,23 +29,25 @@ wallpaper             = ""
 monitors              = []
 ```
 
-| Field                  | Type   | Default     | Description                                                                                                                                                                                    |
-| ---------------------- | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`              | bool   | `true`      | Master switch. `false` disables session lock and logind integration and hides lock actions (idle lock, session menu, launcher, `noctalia msg session lock`); `lock-and-suspend` only suspends. |
-| `lock_before_suspend`  | bool   | `true`      | Lock on logind `PrepareForSleep` before suspend, hibernate or lid-close sleep. `false` allows external suspend without locking; **Lock and Suspend** still locks.                              |
-| `dnd`                  | bool   | `false`     | Enable Do Not Disturb while locked and restore it on unlock. DND already on before locking stays on.                                                                                           |
-| `grace_period_seconds` | int    | `0`         | Passwordless unlock window after locking (`0` off, `1` to `60`). See [Passwordless grace period](#passwordless-grace-period).                                                                  |
-| `fingerprint`          | bool   | `true`      | Offer fingerprint (PAM) authentication next to the password field.                                                                                                                             |
-| `allow_empty_password` | bool   | `false`     | Let Enter submit an empty password (some security-key PAM stacks). Off avoids `pam_faillock` lockouts from wake keys.                                                                          |
-| `blurred_desktop`      | bool   | `false`     | Capture each output before locking and use it as the background.                                                                                                                               |
-| `transition`           | array  | all effects | Pool of lock/unlock effects: `fade`, `wipe`, `disc`, `stripes`, `zoom`, `honeycomb`, `vortex`, `pixel`, `diamond`, `golden`, `melt`, `crt`. `[]` disables transitions.                         |
-| `transition_duration`  | float  | `1500`      | Animation duration in milliseconds (`100` to `30000`).                                                                                                                                         |
-| `edge_smoothness`      | float  | `0.3`       | Feathering at transition edges (`0.0` to `1.0`).                                                                                                                                               |
-| `blur_intensity`       | float  | `0.5`       | Background blur (`0.0` to `1.0`).                                                                                                                                                              |
-| `tint_intensity`       | float  | `0.3`       | Tint strength over the background (`0.0` to `1.0`).                                                                                                                                            |
-| `tint_color`           | string | `"surface"` | Theme color role (`primary`) or hex (`#RRGGBB` / `#RRGGBBAA`). A hex alpha is multiplied by `tint_intensity`.                                                                                  |
-| `wallpaper`            | string | `""`        | Custom lock screen image. Empty uses each output's desktop wallpaper. Ignored when desktop capture is active.                                                                                  |
-| `monitors`             | array  | `[]`        | Connectors that show the lock screen. Empty shows all; others stay black.                                                                                                                      |
+| Field                   | Type   | Default     | Description                                                                                                                                                                                    |
+| ----------------------- | ------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`               | bool   | `true`      | Master switch. `false` disables session lock and logind integration and hides lock actions (idle lock, session menu, launcher, `noctalia msg session lock`); `lock-and-suspend` only suspends. |
+| `lock_before_suspend`   | bool   | `true`      | Lock on logind `PrepareForSleep` before suspend, hibernate or lid-close sleep. `false` allows external suspend without locking; **Lock and Suspend** still locks.                              |
+| `dnd`                   | bool   | `false`     | Enable Do Not Disturb while locked and restore it on unlock. DND already on before locking stays on.                                                                                           |
+| `grace_period_seconds`  | int    | `0`         | Passwordless unlock window after locking (`0` off, `1` to `60`). See [Passwordless grace period](#passwordless-grace-period).                                                                  |
+| `fingerprint`           | bool   | `true`      | Offer fingerprint (PAM) authentication next to the password field.                                                                                                                             |
+| `face`                  | bool   | `false`     | Offer face unlock through [Gaze](https://gaze.gundulabs.com) next to the password field, via its own `noctalia-face` PAM service. See [Face unlock](#face-unlock).                             |
+| `face_lock_cooldown_ms` | int    | `5000`      | How long mouse or key activity must wait after locking before it can start the first face scan (`0`–`60000`). See [Face unlock](#face-unlock).                                                 |
+| `allow_empty_password`  | bool   | `false`     | Let Enter submit an empty password (some security-key PAM stacks). Off avoids `pam_faillock` lockouts from wake keys.                                                                          |
+| `blurred_desktop`       | bool   | `false`     | Capture each output before locking and use it as the background.                                                                                                                               |
+| `transition`            | array  | all effects | Pool of lock/unlock effects: `fade`, `wipe`, `disc`, `stripes`, `zoom`, `honeycomb`, `vortex`, `pixel`, `diamond`, `golden`, `melt`, `crt`. `[]` disables transitions.                         |
+| `transition_duration`   | float  | `1500`      | Animation duration in milliseconds (`100` to `30000`).                                                                                                                                         |
+| `edge_smoothness`       | float  | `0.3`       | Feathering at transition edges (`0.0` to `1.0`).                                                                                                                                               |
+| `blur_intensity`        | float  | `0.5`       | Background blur (`0.0` to `1.0`).                                                                                                                                                              |
+| `tint_intensity`        | float  | `0.3`       | Tint strength over the background (`0.0` to `1.0`).                                                                                                                                            |
+| `tint_color`            | string | `"surface"` | Theme color role (`primary`) or hex (`#RRGGBB` / `#RRGGBBAA`). A hex alpha is multiplied by `tint_intensity`.                                                                                  |
+| `wallpaper`             | string | `""`        | Custom lock screen image. Empty uses each output's desktop wallpaper. Ignored when desktop capture is active.                                                                                  |
+| `monitors`              | array  | `[]`        | Connectors that show the lock screen. Empty shows all; others stay black.                                                                                                                      |
 
 Blur and tint can be adjusted live from Settings while locked. For widgets on the lock screen, see [Lockscreen widgets](/noctalia/lockscreen/widgets/).
 
@@ -67,6 +71,16 @@ With `grace_period_seconds` set to `1` to `60`, any key press or mouse movement 
 ## Fingerprint unlock
 
 If the lock screen says "Fingerprint reader disconnected" after a long idle period, the reader may have stopped scanning to prevent overheating. Once it cools down, wake the display, press a key, or click to retry. Noctalia limits these retries to one every 30 seconds.
+
+## Face unlock
+
+With `face = true` and [Gaze](https://gaze.gundulabs.com) set up, face unlock runs alongside the password field through its own `noctalia-face` PAM service.
+
+- Locking doesn't start a scan. A scan starts when the screen wakes after being off, on Enter with an empty password field, or on mouse or key activity once `face_lock_cooldown_ms` has passed. It never starts while the screen is known to be off, and stops as soon as you type.
+- The cooldown keeps the person who just locked from being unlocked again. It starts at the lock or, when the lock has a `grace_period_seconds` window, when that window ends or is revoked; activity never starts a scan during the window. Waking the screen or pressing Enter scans at once.
+- Gaze's own `start_delay_ms` is measured from the lock, so a scan started by mouse or key activity begins at the later of the two: grace end plus the cooldown, or Gaze's delay.
+
+Setup, PAM requirements and troubleshooting are in the [FAQ](/noctalia/getting-started/faq/#face-unlock).
 
 ## Background and transitions
 

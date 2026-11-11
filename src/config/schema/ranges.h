@@ -33,6 +33,7 @@ namespace noctalia::config::schema {
   inline constexpr Range<std::int64_t> kSessionGridColumnsRange{1, 5, 1};
   inline constexpr Range<std::int64_t> kOsdHideDelayMsRange{250, 10000, 50};
   inline constexpr Range<float> kLockscreenTransitionDurationRange{100.0F, 30000.0F, 100.0F};
+  inline constexpr Range<std::int64_t> kLockscreenFaceLockCooldownMsRange{0, 60000, 500};
 
   // Bar.
   inline constexpr Range<std::int64_t> kBarAutoHideDelayMsRange{0, 600000, 1000};
