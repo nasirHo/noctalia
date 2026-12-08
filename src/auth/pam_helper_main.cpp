@@ -6,12 +6,12 @@
 // to the shell. It takes no arguments and only authenticates the invoking user.
 
 #include "auth/pam_helper_protocol.h"
+#include "auth/posix_io.h"
 
 #include <cerrno>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
 #include <pwd.h>
 #include <security/pam_appl.h>
 #include <string>
@@ -23,14 +23,6 @@
 #endif
 
 namespace {
-
-  void secureClear(std::string& value) {
-    volatile char* ptr = value.empty() ? nullptr : value.data();
-    for (std::size_t i = 0; i < value.size(); ++i) {
-      ptr[i] = '\0';
-    }
-    value.clear();
-  }
 
   struct PamConversationData {
     const char* password = nullptr;
@@ -176,20 +168,6 @@ namespace {
     return Outcome{.status = rc == PAM_SUCCESS ? pam_helper::Status::Success : pam_helper::Status::Failed, .pamRc = rc};
   }
 
-  // PAM modules and their children may print to stdout, so replies go to a private copy of it.
-  [[nodiscard]] int takeReplyFd() {
-    const int replyFd = ::fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
-    if (replyFd < 0) {
-      return -1;
-    }
-    const int devNull = ::open("/dev/null", O_WRONLY | O_CLOEXEC);
-    if (devNull < 0 || ::dup2(devNull, STDOUT_FILENO) < 0) {
-      return -1;
-    }
-    (void)::close(devNull);
-    return replyFd;
-  }
-
 } // namespace
 
 int main(int argc, char* /*argv*/[]) {
@@ -197,38 +175,39 @@ int main(int argc, char* /*argv*/[]) {
     return pam_helper::kExitProtocolError;
   }
 
-  const int replyFd = takeReplyFd();
-  if (replyFd < 0) {
+  // PAM modules and their children may print to stdout, so replies go to a private copy of it.
+  const posix_io::UniqueFd replyFd = posix_io::takeOffStdio(STDOUT_FILENO, {STDOUT_FILENO});
+  if (!replyFd.valid()) {
     return pam_helper::kExitProtocolError;
   }
 
   std::uint8_t version = 0;
-  if (!pam_helper::readAll(STDIN_FILENO, &version, sizeof(version))) {
+  if (!posix_io::readAll(STDIN_FILENO, &version, sizeof(version))) {
     return pam_helper::kExitProtocolError;
   }
   if (version != pam_helper::kProtocolVersion) {
-    (void)pam_helper::writeAll(replyFd, &pam_helper::kProtocolVersion, sizeof(pam_helper::kProtocolVersion));
+    (void)posix_io::writeAll(replyFd.get(), &pam_helper::kProtocolVersion, sizeof(pam_helper::kProtocolVersion));
     return pam_helper::kExitProtocolError;
   }
 
   std::uint32_t len = 0;
-  if (!pam_helper::readAll(STDIN_FILENO, &len, sizeof(len)) || len > pam_helper::kMaxPasswordBytes) {
+  if (!posix_io::readAll(STDIN_FILENO, &len, sizeof(len)) || len > pam_helper::kMaxPasswordBytes) {
     return pam_helper::kExitProtocolError;
   }
   std::string password(len, '\0');
-  if (len > 0 && !pam_helper::readAll(STDIN_FILENO, password.data(), len)) {
-    secureClear(password);
+  if (len > 0 && !posix_io::readAll(STDIN_FILENO, password.data(), len)) {
+    posix_io::secureClear(password);
     return pam_helper::kExitProtocolError;
   }
 
   const Outcome outcome = authenticate(password);
-  secureClear(password);
+  posix_io::secureClear(password);
 
   const auto status = static_cast<std::uint8_t>(outcome.status);
   const auto pamRc = static_cast<std::int32_t>(outcome.pamRc);
-  if (!pam_helper::writeAll(replyFd, &pam_helper::kProtocolVersion, sizeof(pam_helper::kProtocolVersion))
-      || !pam_helper::writeAll(replyFd, &status, sizeof(status))
-      || !pam_helper::writeAll(replyFd, &pamRc, sizeof(pamRc))) {
+  if (!posix_io::writeAll(replyFd.get(), &pam_helper::kProtocolVersion, sizeof(pam_helper::kProtocolVersion))
+      || !posix_io::writeAll(replyFd.get(), &status, sizeof(status))
+      || !posix_io::writeAll(replyFd.get(), &pamRc, sizeof(pamRc))) {
     return pam_helper::kExitProtocolError;
   }
   return outcome.status == pam_helper::Status::Success ? pam_helper::kExitSuccess : pam_helper::kExitFailure;

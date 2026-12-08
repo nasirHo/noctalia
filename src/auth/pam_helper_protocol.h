@@ -11,10 +11,8 @@
 // mismatch the helper replies with its version only. The helper exits 0 on
 // success, 1 on a reported failure and 2 on a protocol error.
 
-#include <cerrno>
 #include <cstddef>
 #include <cstdint>
-#include <unistd.h>
 
 namespace pam_helper {
 
@@ -33,39 +31,5 @@ namespace pam_helper {
   constexpr int kExitSuccess = 0;
   constexpr int kExitFailure = 1;
   constexpr int kExitProtocolError = 2;
-
-  [[nodiscard]] inline bool writeAll(int fd, const void* data, std::size_t len) {
-    const auto* bytes = static_cast<const std::uint8_t*>(data);
-    std::size_t remaining = len;
-    while (remaining > 0) {
-      const ssize_t n = ::write(fd, bytes, remaining);
-      if (n > 0) {
-        bytes += static_cast<std::size_t>(n);
-        remaining -= static_cast<std::size_t>(n);
-      } else if (n < 0 && errno == EINTR) {
-        continue;
-      } else {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  [[nodiscard]] inline bool readAll(int fd, void* data, std::size_t len) {
-    auto* bytes = static_cast<std::uint8_t*>(data);
-    std::size_t remaining = len;
-    while (remaining > 0) {
-      const ssize_t n = ::read(fd, bytes, remaining);
-      if (n > 0) {
-        bytes += static_cast<std::size_t>(n);
-        remaining -= static_cast<std::size_t>(n);
-      } else if (n < 0 && errno == EINTR) {
-        continue;
-      } else {
-        return false;
-      }
-    }
-    return true;
-  }
 
 } // namespace pam_helper

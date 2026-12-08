@@ -2,6 +2,7 @@
 
 #include "auth/pam_helper_path.h"
 #include "auth/pam_helper_protocol.h"
+#include "auth/posix_io.h"
 #include "core/log.h"
 
 #include <cerrno>
@@ -92,9 +93,9 @@ namespace {
 
     const auto len = static_cast<std::uint32_t>(password.size());
     errno = 0;
-    const bool sent = pam_helper::writeAll(fd, &pam_helper::kProtocolVersion, sizeof(pam_helper::kProtocolVersion))
-        && pam_helper::writeAll(fd, &len, sizeof(len))
-        && (len == 0 || pam_helper::writeAll(fd, password.data(), len));
+    const bool sent = posix_io::writeAll(fd, &pam_helper::kProtocolVersion, sizeof(pam_helper::kProtocolVersion))
+        && posix_io::writeAll(fd, &len, sizeof(len))
+        && (len == 0 || posix_io::writeAll(fd, password.data(), len));
     const int writeError = errno;
 
     bool restoreSafe = true;
@@ -121,7 +122,7 @@ namespace {
 
   constexpr auto kHelperTimeout = std::chrono::seconds(30);
 
-  // Like pam_helper::readAll, but gives up at the deadline so a hung PAM
+  // Like posix_io::readAll, but gives up at the deadline so a hung PAM
   // backend (sssd, LDAP) cannot leave the lock screen authenticating forever.
   [[nodiscard]] bool
   readAllBefore(int fd, void* data, std::size_t len, std::chrono::steady_clock::time_point deadline, bool& timedOut) {

@@ -1070,7 +1070,10 @@ install_subdir('lib/assets',
 # privileges their PAM stack needs (e.g. setgid for a password-check helper)
 # without extending them to the shell. Keep its dependencies to libpam.
 executable('noctalia-pam-helper',
-  sources: files('src/auth/pam_helper_main.cpp'),
+  sources: files(
+    'src/auth/pam_helper_main.cpp',
+    'src/auth/posix_io.cpp',
+  ),
   dependencies: [pam_dep],
   include_directories: include_directories('src'),
   cpp_args: [
